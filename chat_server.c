@@ -1,6 +1,7 @@
 
 #include <stdio.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include "udp.h"
 
 int main(int argc, char *argv[])
