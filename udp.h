@@ -50,7 +50,7 @@ int udp_socket_open(int port)
     // (sd) to it
     int sd = socket(AF_INET, SOCK_DGRAM, 0); // system call
 
-    if (sd <= -1) {
+    if (sd == -1) {
         perror("failed to create socket");
         return -1;
     }
@@ -63,7 +63,7 @@ int udp_socket_open(int port)
     // Having ip = NULL (second parameter below), sets IP to 0.0.0.0
     // which represents all network interfaces (IP addresses)
     // for this machine.
-    if (set_socket_addr(&this_addr, NULL, port) <= -1) {
+    if (set_socket_addr(&this_addr, NULL, port) == -1) {
         perror("failed to set socket IP address");
         close(sd);
         return -1;
@@ -73,7 +73,7 @@ int udp_socket_open(int port)
     // created earlier.
     /// Note: binding with 0.0.0.0 means that the socket will accept
     // packets coming in to any interface (ip address) of this machine
-    if (bind(sd, (struct sockaddr *)&this_addr, sizeof(this_addr)) <= -1) { // system call
+    if (bind(sd, (struct sockaddr *)&this_addr, sizeof(this_addr)) == -1) { // system call
         perror("failed to bind");
         close(sd);
         return -1;

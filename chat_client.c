@@ -4,6 +4,67 @@
 #include <pthread.h>
 #include "udp.h"
 
+typedef struct {int clt_sd; struct sockaddr_in svr_addr;} client_context_t;
+
+void *sender(void *arg) {
+    client_context_t *context = arg;
+
+    char client_request[BUFFER_SIZE];
+    strcpy(client_request, "Dummy Request");
+
+    while (fgets(client_request, sizeof(client_request), stdin) != NULL) {
+        // Wait for user input
+        if (client_request[0] == '\0') continue;
+
+        // Remove trailing newline 
+        // and replace with null character termination
+        client_request[strcspn(client_request, "\n")] = '\0';
+
+        int rc = udp_socket_write(
+            context->clt_sd, 
+            &(context->svr_addr),
+            client_request,
+            strlen(client_request)
+        );
+
+        if (rc == -1) {
+            perror("sendto() failure");
+        }
+    };
+
+    return NULL;
+}
+
+void *listener(void *arg) {
+    client_context_t *context = arg;
+
+    char server_response[BUFFER_SIZE];
+
+    while (1) {
+        int rc = udp_socket_read(
+            context->clt_sd, 
+            &(context->svr_addr), 
+            server_response, 
+            BUFFER_SIZE - 1
+        );
+
+        if (rc == -1) {
+            perror("recvfrom() failure");
+            continue;
+        }
+        
+        // Executes only when bytes were received
+        if (rc > 0) {
+            server_response[BUFFER_SIZE - 1] = '\0';
+            printf("%s\n", server_response);
+            // Prints buffered output to terminal immediately
+            fflush(stdout);
+        }
+    }
+
+    return NULL;
+}
+
 // client code
 int main(int argc, char *argv[])
 {
@@ -20,55 +81,45 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    // This function opens a UDP socket,
-    // binding it to all IP interfaces of this machine,
-    // and port number CLIENT_PORT.
-    // (See details of the function in udp.h)
     int sd = udp_socket_open(CLIENT_PORT);
-
     assert(sd > -1);
 
-    // Variable to store the server's IP address and port
-    // (i.e. the server we are trying to contact).
-    // Generally, it is possible for the responder to be
-    // different from the server requested.
-    // Although, in our case the responder will
-    // always be the same as the server.
-    struct sockaddr_in server_addr, responder_addr;
-
-    // Initializing the server's address.
-    // We are currently running the server on localhost (127.0.0.1).
-    // You can change this to a different IP address
-    // when running the server on a different machine.
-    // (See details of the function in udp.h)
-    int rc = set_socket_addr(&server_addr, "127.0.0.1", SERVER_PORT);
-
-    if (rc < 0) {
-        perror("failed to set server address");
+    struct sockaddr_in server_address;
+    int rc = set_socket_addr(&server_address, "127.0.0.1", SERVER_PORT);
+    if (rc == -1) {
+        perror("failed to set server ip address and port");
+        close(sd);
     }
 
-    // Storage for request and response messages
-    char client_request[BUFFER_SIZE], server_response[BUFFER_SIZE];
+    client_context_t context;
+    context.clt_sd = sd;
+    context.svr_addr = server_address;
 
-    // Demo code (remove later)
-    strcpy(client_request, "Dummy Request");
-
-    // This function writes to the server (sends request)
-    // through the socket at sd.
-    // (See details of the function in udp.h)
-    rc = udp_socket_write(sd, &server_addr, client_request, BUFFER_SIZE);
-
-    if (rc > 0) {
-        // This function reads the response from the server
-        // through the socket at sd.
-        // In our case, responder_addr will simply be
-        // the same as server_addr.
-        // (See details of the function in udp.h)
-        int rc = udp_socket_read(sd, &responder_addr, server_response, BUFFER_SIZE);
-
-        // Demo code (remove later)
-        printf("server_response: %s", server_response);
+    pthread_t sender_tid, listener_tid;
+    
+    rc = pthread_create(&sender_tid, NULL, sender, (void *)&context);
+    if (rc != 0) {
+        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+        close(sd);
+        return EXIT_FAILURE;
     }
+
+    rc = pthread_create(&listener_tid, NULL, listener, (void *)&context);
+    if (rc != 0) {
+        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+
+        pthread_cancel(sender_tid);
+        pthread_join(sender_tid, NULL);
+
+        close(sd);
+        return EXIT_FAILURE;
+    }
+
+    pthread_join(sender_tid, NULL);
+    pthread_cancel(listener_tid);
+    pthread_join(listener_tid, NULL);
+
+    close(sd);
 
     return 0;
 }

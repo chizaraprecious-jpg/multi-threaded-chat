@@ -15,8 +15,7 @@ int main(int argc, char *argv[])
     assert(sd > -1);
 
     // Server main loop
-    while (1) 
-    {
+    while (1) {
         // Storage for request and response messages
         char client_request[BUFFER_SIZE], server_response[BUFFER_SIZE];
 
