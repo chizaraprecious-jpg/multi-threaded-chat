@@ -1,8 +1,102 @@
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include "udp.h"
+
+typedef struct {
+    int svr_sd; 
+    struct sockaddr_in clt_addr;
+    char clt_rq[BUFFER_SIZE];
+} request_context_t;
+
+void *worker(void *arg) {
+    request_context_t *context = arg;
+
+    char server_response[BUFFER_SIZE];
+
+    char client_ip[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET, &(context->clt_addr).sin_addr, client_ip, sizeof(client_ip));
+    int client_port = ntohs((context->clt_addr).sin_port);
+
+    snprintf(
+        server_response, 
+        BUFFER_SIZE, 
+        "The server has received request from %s:%d: %s\n", 
+        client_ip, client_port, context->clt_rq
+    );
+
+    int rc = udp_socket_write(
+        context->svr_sd, 
+        &context->clt_addr, 
+        server_response, 
+        strlen(server_response)
+    );
+
+    if (rc == -1) {
+        perror("sendto() failure");
+    }
+    else {
+        printf(
+            "Request from %s:%d served...\n", 
+            client_ip, client_port
+        );
+    }
+
+    free(context);
+    return NULL;
+}
+
+void *listener(void *arg) {
+    int *svr_sd = arg;
+    struct sockaddr_in client_addr;
+
+    char client_request[BUFFER_SIZE];
+
+    while (1) {
+        int rc = udp_socket_read(
+            *svr_sd, 
+            &client_addr, 
+            client_request, 
+            BUFFER_SIZE - 1
+        );
+
+        if (rc == -1) {
+            perror("recvfrom() failure");
+            continue;
+        }
+        
+        // Executes only when bytes were received
+        if (rc > 0) {
+            // Ensure string is null-terminated
+            client_request[rc] = '\0';
+
+            request_context_t *context = malloc(sizeof(*context));
+            if (context == NULL) {
+                perror("malloc failure");
+                continue;
+            }
+
+            context->svr_sd = *svr_sd;
+            context->clt_addr = client_addr;
+            strcpy(context->clt_rq, client_request);
+
+            pthread_t worker_tid;
+
+            int rc = pthread_create(&worker_tid, NULL, worker, (void *)context);
+            if (rc != 0) {
+                fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+                free(context);
+                continue;
+            }
+
+            pthread_detach(worker_tid);
+        }
+    }
+
+    return NULL;
+}
 
 int main(int argc, char *argv[])
 {
@@ -14,63 +108,23 @@ int main(int argc, char *argv[])
     int sd = udp_socket_open(SERVER_PORT);
     assert(sd > -1);
 
-    // Server main loop
-    while (1) {
-        // Storage for request and response messages
-        char client_request[BUFFER_SIZE], server_response[BUFFER_SIZE];
+    printf("Server is listening on port %d\n", SERVER_PORT);
 
-        // Demo code (remove later)
-        printf("Server is listening on port %d\n", SERVER_PORT);
+    pthread_t listener_tid;
 
-        // Variable to store incoming client's IP address and port
-        struct sockaddr_in client_address;
-    
-        // This function reads incoming client request from
-        // the socket at sd.
-        // (BUFFER_SIZE - 1) bytes/chars received from client
-        // (See details of the function in udp.h)
-        int rc = udp_socket_read(sd, &client_address, client_request, BUFFER_SIZE - 1);
+    int rc = pthread_create(&listener_tid, NULL, listener, (void *)&sd);
+    if (rc != 0) {
+        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
 
-        // Successfully received an incoming request
-        if (rc > 0)
-        {
-            // '\0' used to fill the last character of client_request (char array of BUFFER_SIZE)
-            // to ensure null-terminated string in the case where string length >= BUFFER_SIZE bytes
-            client_request[rc] = '\0';
+        pthread_cancel(listener_tid);
+        pthread_join(listener_tid, NULL);
 
-            // Demo code (remove later)
-            // strcpy(server_response, "Hi, the server has received: ");
-            // strcat(server_response, client_request);
-            //strcat(server_response, "\n");
-
-            // Converts from binary to human-readable IP string (read into client_ip)
-            char client_ip[INET_ADDRSTRLEN];
-            inet_ntop(AF_INET, &client_address.sin_addr, client_ip, sizeof(client_ip));
-
-            // Identifies IP address and port number of client
-            // Prints formatted string to server_response, truncating at BUFFER_SIZE length
-            // to prevent overflow
-
-            snprintf(
-                server_response, 
-                BUFFER_SIZE, 
-                "The server has received request from %s:%d: %s\n", 
-                client_ip, ntohs(client_address.sin_port), client_request
-            );
-
-            // This function writes back to the incoming client,
-            // whose address is now available in client_address, 
-            // through the socket at sd.
-            // strlen(server_response) means only the meaningful characters 
-            // of the response are sent, instead of 
-            // all BUFFER_SIZE (1024) bytes of server_response
-            // (See details of the function in udp.h)
-            rc = udp_socket_write(sd, &client_address, server_response, strlen(server_response));
-
-            // Demo code (remove later)
-            printf("Request served...\n");
-        }
+        close(sd);
+        return EXIT_FAILURE;
     }
+
+    pthread_join(listener_tid, NULL);
+    close(sd);
 
     return 0;
 }

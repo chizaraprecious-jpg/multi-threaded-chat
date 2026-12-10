@@ -4,13 +4,15 @@
 #include <pthread.h>
 #include "udp.h"
 
-typedef struct {int clt_sd; struct sockaddr_in svr_addr;} client_context_t;
+typedef struct {
+    int clt_sd; 
+    struct sockaddr_in svr_addr;
+} client_context_t;
 
 void *sender(void *arg) {
     client_context_t *context = arg;
 
     char client_request[BUFFER_SIZE];
-    strcpy(client_request, "Dummy Request");
 
     while (fgets(client_request, sizeof(client_request), stdin) != NULL) {
         // Wait for user input
@@ -37,13 +39,14 @@ void *sender(void *arg) {
 
 void *listener(void *arg) {
     client_context_t *context = arg;
+    struct sockaddr_in responder_addr;
 
     char server_response[BUFFER_SIZE];
 
     while (1) {
         int rc = udp_socket_read(
             context->clt_sd, 
-            &(context->svr_addr), 
+            &responder_addr, 
             server_response, 
             BUFFER_SIZE - 1
         );
@@ -55,7 +58,8 @@ void *listener(void *arg) {
         
         // Executes only when bytes were received
         if (rc > 0) {
-            server_response[BUFFER_SIZE - 1] = '\0';
+            // Ensure string is null-terminated
+            server_response[rc] = '\0';
             printf("%s\n", server_response);
             // Prints buffered output to terminal immediately
             fflush(stdout);
