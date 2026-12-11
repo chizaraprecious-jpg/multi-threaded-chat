@@ -8,6 +8,8 @@
 #include "udp.h"
 #include "worker.h"
 
+#include "chat_server.h"
+
 void *listener(void *arg) {
     int *svr_sd = arg;
     struct sockaddr_in client_addr;

@@ -12,7 +12,7 @@ waiting_client_t *waiting_clients_head = NULL;
 pthread_rwlock_t clients_lock = PTHREAD_RWLOCK_INITIALIZER;
 
 
-// Linked list helper functions
+// Client linked list helper functions
 int address_match(const struct sockaddr_in *addr1, const struct sockaddr_in *addr2) {
     return (addr1->sin_addr.s_addr == addr2->sin_addr.s_addr) && (addr1->sin_port == addr2->sin_port);
 }
