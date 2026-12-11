@@ -67,7 +67,7 @@ int main(void) {
         assert(strcmp(recents[i], expected) == 0);
     }
 
-    printf("All history tests passed.\n");
+    printf("\n\n ----- All history tests passed -----\n");
 
     return 0;
 }

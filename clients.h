@@ -9,10 +9,21 @@ typedef struct muted_client {
     struct muted_client *next;
 } muted_client_t;
 
+typedef enum {
+    CLIENT_ACTIVE,
+    CLIENT_AWAITING_PING
+} activity_state_t;
+
 typedef struct client {
     struct sockaddr_in addr;
     char name[MAX_NAME_LENGTH];
     muted_client_t *muted_clients;
+
+    uint64_t last_active;
+    uint64_t deadline;
+    activity_state_t activity_state;
+    size_t heap_index;
+    
     struct client *next;
 } client_t;
 

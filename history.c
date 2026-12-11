@@ -2,6 +2,7 @@
 #include <pthread.h>
 #include <stddef.h>
 
+#include "udp.h"
 #include "history.h"
 
 typedef struct {

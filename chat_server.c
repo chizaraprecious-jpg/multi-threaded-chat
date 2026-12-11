@@ -7,6 +7,7 @@
 
 #include "udp.h"
 #include "worker.h"
+#include "monitor.h"
 
 #include "chat_server.h"
 
@@ -72,16 +73,31 @@ int main(int argc, char *argv[]) {
     printf("Server is listening on port %d\n", SERVER_PORT);
 
     pthread_t listener_tid;
+    pthread_t monitor_tid;
 
-    int rc = pthread_create(&listener_tid, NULL, listener, &sd);
-    if (rc != 0) {
-        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+    int err = pthread_create(&monitor_tid, NULL, monitor, &sd);
+
+    if (err != 0) {
+        fprintf(stderr, "Failed to create monitor thread: %s\n", strerror(err));
+
+        close(sd);
+        return EXIT_FAILURE;
+    }
+
+    err = pthread_create(&listener_tid, NULL, listener, &sd);
+    if (err != 0) {
+        fprintf(stderr, "Failed to create listener thread: %s\n", strerror(err));
+
+        pthread_cancel(monitor_tid);
+        pthread_join(monitor_tid, NULL);
 
         close(sd);
         return EXIT_FAILURE;
     }
 
     pthread_join(listener_tid, NULL);
+    pthread_join(monitor_tid, NULL);
+
     close(sd);
 
     return 0;

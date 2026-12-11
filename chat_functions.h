@@ -1,6 +1,8 @@
 #ifndef CHAT_FUNCTIONS_H
 #define CHAT_FUNCTIONS_H
 
+#include "chat_server.h"
+
 // Helper Functions
 int parse_request(char *request, char **command, char **content);
 
@@ -12,9 +14,13 @@ int is_admin(const request_context_t *context);
 
 int is_connected_admin(const request_context_t *context);
 
+int update_client_activity(const request_context_t *context);
+
 
 
 // Connection management
+void remove_inactive_client(int svr_sd, const struct sockaddr_in *addr);
+
 void admit_all_waiting(int svr_sd);
 
 void conn_without_approval(const request_context_t *context, const char* name);

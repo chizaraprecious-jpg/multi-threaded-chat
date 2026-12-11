@@ -13,12 +13,26 @@
 void *worker(void *arg) {
     request_context_t *context = arg;
 
+    int registered = update_client_activity(context);
+
     char *command;
     char *content;
 
     if (!parse_request(context->clt_rq, &command, &content)) {
         send_message(context->svr_sd, &context->clt_addr,
                      "Error: invalid request format");
+    }
+    else if (strcmp(command, "ret-ping") == 0) {
+        if (*content != '\0') {
+            send_message(context->svr_sd, &context->clt_addr,
+                         "Usage: ret-ping$"
+            );
+        }
+        else if (!registered) {
+            send_message(context->svr_sd, &context->clt_addr,
+                         "Error: not in chat"
+            );
+        }
     }
     else if (strcmp(command, "conn") == 0) handle_conn(context, content);
     else if (strcmp(command, "add") == 0) handle_add(context, content);

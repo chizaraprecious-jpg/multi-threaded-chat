@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <netinet/in.h>
 #include <string.h>
+#include <stddef.h>
+
+#include "activity.h"
 
 #include "clients.h"
 
@@ -104,9 +107,14 @@ int add_client(const struct sockaddr_in *addr, const char* name) {
     if (tmp == NULL) return 0;
 
     tmp->addr = *addr;
+    tmp->muted_clients = NULL;
+
+    if (!activity_heap_insert(tmp)) {
+        free(tmp);
+        return 0;
+    }
 
     snprintf(tmp->name, MAX_NAME_LENGTH, "%s", name);
-    tmp->muted_clients = NULL;
     tmp->next = clients_head;
 
     clients_head = tmp;
@@ -130,6 +138,7 @@ int remove_client(const struct sockaddr_in *addr) {
             }
 
             remove_all_muted_clients(to_remove);
+            activity_remove(to_remove);
             free(to_remove);
 
             return 1;

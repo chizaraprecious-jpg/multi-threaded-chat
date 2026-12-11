@@ -9,6 +9,7 @@
 #include "chat_server.h"
 #include "clients.h"
 #include "history.h"
+#include "activity.h"
 
 #include "chat_functions.h"
 
@@ -85,9 +86,56 @@ int is_connected_admin(const request_context_t *context) {
     return is_admin(context) && (find_client_by_addr(&context->clt_addr) != NULL);
 }
 
+int update_client_activity(const request_context_t *context) {
+    pthread_rwlock_wrlock(&clients_lock);
+
+    client_t *client = find_client_by_addr(&context->clt_addr);
+    int found = client != NULL;
+
+    if (found) activity_update(client);
+
+    pthread_rwlock_unlock(&clients_lock);
+
+    return found;
+}
+
 
 
 // Connection management
+void remove_inactive_client(int svr_sd, const struct sockaddr_in *addr) {
+    client_t *target = find_client_by_addr(addr);
+    if (target == NULL) return;
+
+    struct sockaddr_in target_addr = target->addr;
+
+    int was_admin = ntohs(target_addr.sin_port) == ADMIN_PORT;
+
+    char notification[BUFFER_SIZE];
+
+    snprintf(notification, sizeof(notification),
+        "%s has been removed due to inactivity",
+        target->name
+    );
+
+    if (!remove_client(&target_addr)) return;
+
+    send_message(svr_sd, &target_addr,
+                 "You have been removed due to inactivity"
+    );
+
+    client_t *recipient = clients_head;
+
+    while (recipient != NULL) {
+        send_message(svr_sd, &recipient->addr, notification);
+        recipient = recipient->next;
+    }
+
+    if (was_admin && admin_mode) {
+        admin_mode = 0;
+        admit_all_waiting(svr_sd);
+    }
+}
+
 void admit_all_waiting(int svr_sd) {
     waiting_client_t *current = waiting_clients_head;
 
@@ -479,8 +527,6 @@ void handle_rename(const request_context_t *context, const char *new_name) {
                      "Error: username already taken");
     }
     else {
-        client_t *sender = find_client_by_addr(&context->clt_addr);
-
         if (sender == NULL) {
             send_message(context->svr_sd, &context->clt_addr,
                         "Error: not in chat");

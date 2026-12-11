@@ -59,13 +59,18 @@ void *listener(void *arg) {
             perror("recvfrom() failure");
             continue;
         }
+
+        // Check if response came from the server
+        if (
+            responder_addr.sin_addr.s_addr != context->svr_addr.sin_addr.s_addr ||
+            responder_addr.sin_port != context->svr_addr.sin_port
+        ) continue;
         
-        // Executes only when bytes were received
+        // Executes only when bytes are received
         if (rc > 0) {
             // Ensure string is null-terminated
             server_response[rc] = '\0';
             printf("%s\n", server_response);
-            // Prints buffered output to terminal immediately
             fflush(stdout);
         }
     }
