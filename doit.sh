@@ -3,6 +3,8 @@
 # Stops script if compilation fails
 set -e
 
+rm -f iChat_*.txt
+
 # -Wall and -Wextra flags include common and additional compiler warnings respectively
 # -g flag includes debugging information
 gcc -Wall -Wextra -g -pthread -I. tests/test_history.c history.c -o tests/test_history

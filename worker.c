@@ -33,6 +33,9 @@ void *worker(void *arg) {
                          "Error: not in chat"
             );
         }
+        else {
+            
+        }
     }
     else if (strcmp(command, "conn") == 0) handle_conn(context, content);
     else if (strcmp(command, "add") == 0) handle_add(context, content);

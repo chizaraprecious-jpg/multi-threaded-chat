@@ -49,14 +49,7 @@ void *monitor(void *arg) {
                 );
 
                 if (rc == -1) perror("ping send failure");
-                else {
-                    mark_as_pinged(client);
-
-                    send_message(svr_sd, &client->addr,
-                                 "[Monitor ping] Warning: extended inactivity. "
-                                 "Respond with 'ret-ping$' to indicate activity!"
-                    );
-                }
+                else mark_as_pinged(client);
             }
             else if (client->activity_state == CLIENT_AWAITING_PING) {
 

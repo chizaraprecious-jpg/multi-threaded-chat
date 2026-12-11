@@ -3,3 +3,7 @@ chat_server
 chat_client
 test_history
 test_activity
+
+# Generated chat display files
+iChat.txt
+iChat_*.txt

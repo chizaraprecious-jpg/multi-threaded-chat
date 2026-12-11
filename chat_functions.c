@@ -617,9 +617,14 @@ void handle_adminon(const request_context_t *context) {
     else {
         admin_mode = 1;
 
-        send_message(context->svr_sd, &context->clt_addr,
-                     "Admin approval enabled"
-        );
+        client_t *recipient = clients_head;
+
+        while (recipient != NULL) {
+            send_message(context->svr_sd, &recipient->addr, 
+                         "Admin approval enabled");
+
+            recipient = recipient->next;
+        }
     }
 
     pthread_rwlock_unlock(&clients_lock);
@@ -649,12 +654,30 @@ void handle_adminoff(const request_context_t *context) {
     else {
         admin_mode = 0;
 
-        send_message(context->svr_sd, &context->clt_addr,
-                     "Admin approval disabled"
-        );
+        client_t *recipient = clients_head;
+
+        while (recipient != NULL) {
+            send_message(context->svr_sd, &recipient->addr, 
+                         "Admin approval disabled");
+
+            recipient = recipient->next;
+        }
 
         admit_all_waiting(context->svr_sd);
     }
 
     pthread_rwlock_unlock(&clients_lock);
+}
+
+void handle_ping(const request_context_t *context, int connected) {
+    if (!connected) {
+        send_message(context->svr_sd, &context->clt_addr,
+                        "Error: not in chat"
+        );
+    }
+    else {
+        send_message(context->svr_sd, &context->clt_addr,
+                        "Activity registered"
+        );
+    }
 }
