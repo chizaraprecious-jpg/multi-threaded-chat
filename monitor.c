@@ -48,7 +48,10 @@ void *monitor(void *arg) {
                     5
                 );
 
-                if (rc == -1) perror("ping send failure");
+                if (rc == -1) {
+                    perror("ping send failure");
+                    break;
+                }
                 else mark_as_pinged(client);
             }
             else if (client->activity_state == CLIENT_AWAITING_PING) {

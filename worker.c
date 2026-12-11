@@ -13,7 +13,7 @@
 void *worker(void *arg) {
     request_context_t *context = arg;
 
-    int registered = update_client_activity(context);
+    int connected = update_client_activity(context);
 
     char *command;
     char *content;
@@ -28,14 +28,7 @@ void *worker(void *arg) {
                          "Usage: ret-ping$"
             );
         }
-        else if (!registered) {
-            send_message(context->svr_sd, &context->clt_addr,
-                         "Error: not in chat"
-            );
-        }
-        else {
-            
-        }
+        else handle_ping(context, connected);
     }
     else if (strcmp(command, "conn") == 0) handle_conn(context, content);
     else if (strcmp(command, "add") == 0) handle_add(context, content);

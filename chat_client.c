@@ -69,16 +69,15 @@ void *listener(void *arg) {
         
         // Executes only when bytes are received
         if (rc > 0) {
+            // Ensure string is null-terminated
+            server_response[rc] = '\0';
+
             if (strcmp(server_response, "ping$") == 0) {
                 printf("[Monitor ping] Warning: extended inactivity. "
                        "Respond with 'ret-ping$' to indicate activity!"
                 );
             }
-            else {
-                // Ensure string is null-terminated
-                server_response[rc] = '\0';
-                fprintf(context->chat_file, "%s\n", server_response);
-            }
+            else fprintf(context->chat_file, "%s\n", server_response);
             
             fflush(stdout);
             
@@ -129,7 +128,7 @@ int main(int argc, char *argv[])
     if (chat_file == NULL) {
         perror("fopen() failure");
 
-        close(CLIENT_PORT);
+        close(sd);
 
         return EXIT_FAILURE;
     }
