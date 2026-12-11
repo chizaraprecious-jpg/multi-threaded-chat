@@ -1,7 +1,10 @@
-
 #include <stdio.h>
 #include <stdlib.h>
+#include <netinet/in.h>
 #include <pthread.h>
+#include <string.h>
+#include <unistd.h>
+
 #include "udp.h"
 
 typedef struct {
@@ -15,12 +18,13 @@ void *sender(void *arg) {
     char client_request[BUFFER_SIZE];
 
     while (fgets(client_request, sizeof(client_request), stdin) != NULL) {
-        // Wait for user input
-        if (client_request[0] == '\0') continue;
-
         // Remove trailing newline 
         // and replace with null character termination
         client_request[strcspn(client_request, "\n")] = '\0';
+        
+        // Wait for user input
+        if (client_request[0] == '\0') continue;
+
 
         int rc = udp_socket_write(
             context->clt_sd, 
@@ -86,13 +90,14 @@ int main(int argc, char *argv[])
     }
 
     int sd = udp_socket_open(CLIENT_PORT);
-    assert(sd > -1);
+    if (sd == -1) return EXIT_FAILURE;
 
     struct sockaddr_in server_address;
     int rc = set_socket_addr(&server_address, "127.0.0.1", SERVER_PORT);
     if (rc == -1) {
         perror("failed to set server ip address and port");
         close(sd);
+        return EXIT_FAILURE;
     }
 
     client_context_t context;
@@ -101,16 +106,16 @@ int main(int argc, char *argv[])
 
     pthread_t sender_tid, listener_tid;
     
-    rc = pthread_create(&sender_tid, NULL, sender, (void *)&context);
-    if (rc != 0) {
-        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+    int err = pthread_create(&sender_tid, NULL, sender, (void *)&context);
+    if (err != 0) {
+        fprintf(stderr, "pthread_create: %s\n", strerror(err));
         close(sd);
         return EXIT_FAILURE;
     }
 
-    rc = pthread_create(&listener_tid, NULL, listener, (void *)&context);
-    if (rc != 0) {
-        fprintf(stderr, "pthread_create: %s\n", strerror(rc));
+    err = pthread_create(&listener_tid, NULL, listener, (void *)&context);
+    if (err != 0) {
+        fprintf(stderr, "pthread_create: %s\n", strerror(err));
 
         pthread_cancel(sender_tid);
         pthread_join(sender_tid, NULL);
