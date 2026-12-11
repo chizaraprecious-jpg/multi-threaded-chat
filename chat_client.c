@@ -73,8 +73,10 @@ void *listener(void *arg) {
             server_response[rc] = '\0';
 
             if (strcmp(server_response, "ping$") == 0) {
-                printf("[Monitor ping] Warning: extended inactivity. "
-                       "Respond with 'ret-ping$' to indicate activity!"
+                fprintf(
+                    context->chat_file,
+                    "[Monitor ping] Warning: extended inactivity. "
+                    "Respond with 'ret-ping$' to indicate activity!\n"
                 );
             }
             else fprintf(context->chat_file, "%s\n", server_response);
